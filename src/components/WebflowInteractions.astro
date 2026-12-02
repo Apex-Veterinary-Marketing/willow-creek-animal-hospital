@@ -341,6 +341,51 @@
     });
   });
 
+  // ---------- Gravity Forms iframes (scripts/embed-gravity-forms.py replaced the Webflow forms) ----------
+  // Each form iframe is sized to its form: every 500ms the page asks the form for its size and the
+  // form answers with its height. Answers are matched by sender, not by position among all iframes,
+  // because UserWay inserts its own iframe on the page.
+  const gfFrames = [...document.querySelectorAll<HTMLIFrameElement>("iframe.gfiframe")];
+  if (gfFrames.length) {
+    window.addEventListener("message", (e) => {
+      if (!e.data || e.data.message !== "size" || !e.data.height) return;
+      const frame = gfFrames.find((f) => f.contentWindow === e.source);
+      if (!frame) return;
+      frame.height = String(parseInt(e.data.height, 10));
+      frame.setAttribute("scrolling", "no");
+    });
+    gfFrames.forEach((frame, index) => {
+      window.setInterval(() => frame.contentWindow?.postMessage({ message: "size", index }, "*"), 500);
+    });
+  }
+
+  // ---------- "How'd we do?" review popup (rm-widget) ----------
+  // Its triggers (.rm-trigger) open the popup on the first screen. Like shows the review-site
+  // links; Dislike shows the feedback form (the Gravity Forms iframe). Backdrop click or Escape closes it.
+  const rmWrap = document.querySelector<HTMLElement>(".rm-wrapper.main");
+  if (rmWrap) {
+    const showPanel = (name: "_1" | "_2" | "_3") =>
+      rmWrap.querySelectorAll<HTMLElement>(".rm-content").forEach((c) => {
+        c.style.display = c.classList.contains(name) ? "block" : "none";
+      });
+    const openRm = () => {
+      showPanel("_1");
+      rmWrap.style.display = "flex";
+      document.body.classList.add("has-open-modal");
+    };
+    const closeRm = () => {
+      rmWrap.style.display = "none";
+      document.body.classList.remove("has-open-modal");
+    };
+    document.querySelectorAll<HTMLElement>(".rm-trigger").forEach((t) =>
+      t.addEventListener("click", (e) => { e.preventDefault(); openRm(); })
+    );
+    rmWrap.querySelector<HTMLElement>(".rm-options-link-block.like")?.addEventListener("click", (e) => { e.preventDefault(); showPanel("_2"); });
+    rmWrap.querySelector<HTMLElement>(".rm-options-link-block.dislike")?.addEventListener("click", (e) => { e.preventDefault(); showPanel("_3"); });
+    rmWrap.addEventListener("click", (e) => { if (e.target === rmWrap) closeRm(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && rmWrap.style.display === "flex") closeRm(); });
+  }
+
   // ---------- Links that go nowhere on the live site ----------
   // (Webflow lightboxes with no images, the awards badge's "#" link.)
   document.querySelectorAll<HTMLAnchorElement>("a[data-inert-link]").forEach((a) =>
