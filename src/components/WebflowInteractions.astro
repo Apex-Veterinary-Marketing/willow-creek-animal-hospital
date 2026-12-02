@@ -1,0 +1,403 @@
+---
+// Behaviour for the markup ported from the live Webflow site, replacing
+// webflow.js + its interactions (IX2) on the pages that use them:
+//   * accordions (.accordion-trigger: FAQ, cataract page) — show/hide the
+//     content, rotate the icon 180° over 500ms (Webflow a-4 / a-5)
+//   * lightbox ([data-lightbox] links: photo gallery, case photos, service
+//     galleries) — full-screen viewer with prev/next, grouped by the value
+//   * "How'd we do?" review widget (#reputation-widget popup and the inline
+//     copy on /howd-we-do) — open/close and the Like / Dislike screens with the
+//     pug's mood (Webflow a-13, a-6, a-16, a-17)
+//   * Webflow-native forms (form[id^="wf-form-"]) — those posted to Webflow's
+//     own form service, which doesn't exist off Webflow. Until each is wired
+//     to a real endpoint (Gravity Forms, see src/data/forms.ts) a submit shows
+//     the form's own failure message instead of pretending it was sent.
+---
+
+<style is:global>
+  /* accordions */
+  .accordion-trigger:not([data-accordion]) .accordion-content { display: none; }
+  .accordion-trigger:not([data-accordion]).is-open .accordion-content { display: block; }
+  .accordion-trigger:not([data-accordion]) .accordion-icon { transition: transform var(--motion-duration-ix-out) var(--motion-ease); }
+  .accordion-trigger:not([data-accordion]).is-open .accordion-icon { transform: rotate(180deg); }
+
+  /* review widget */
+  button.close { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .rm-wrapper.main.is-open { display: flex; animation: motion-fade-in var(--motion-duration-ix-out) var(--motion-ease) both; }
+  .rm-wrapper.main.is-open .rm-modal { animation: rm-pop var(--motion-duration-ix-out) var(--motion-ease) both; }
+  @keyframes rm-pop { from { transform: scale(0.8); } to { transform: none; } }
+  [data-rm-state="like"] .rm-content._1, [data-rm-state="dislike"] .rm-content._1 { display: none; }
+  [data-rm-state="like"] .rm-content._2, [data-rm-state="dislike"] .rm-content._3 { display: flex; animation: motion-fade-in var(--motion-duration-ix-out) var(--motion-ease) both; }
+  [data-rm-state="like"] .rm-pet.neutral, [data-rm-state="dislike"] .rm-pet.neutral { display: none; }
+  [data-rm-state="like"] .rm-pet.happy, [data-rm-state="dislike"] .rm-pet.sad { display: inline-block; }
+  .rm-options-image, .rm-social-icon-wrapper { transition: transform var(--motion-duration-ix-lift) var(--motion-ease); }
+  .rm-options-link-block:hover .rm-options-image { transform: scale(1.1); }
+  .rm-social-link-block:hover .rm-social-icon-wrapper { transform: scale(1.1); }
+  /* decorations rest in place (hidden) and fly in from below on hover (a-7 / a-8) */
+  .rm-option-deco-1, .rm-option-deco-2, .rm-option-deco-3 { opacity: 0; transition: opacity var(--motion-duration-ix-out) var(--motion-ease); }
+  .rm-options-link-block:hover .rm-option-deco-1 { opacity: 1; animation: rm-deco-1 var(--motion-duration-ix-lift) var(--motion-ease) both; }
+  .rm-options-link-block:hover .rm-option-deco-2 { opacity: 1; animation: rm-deco-2 var(--motion-duration-ix-lift) var(--motion-ease) both; }
+  .rm-options-link-block:hover .rm-option-deco-3 { opacity: 1; animation: rm-deco-3 var(--motion-duration-ix-lift) var(--motion-ease) both; }
+  @keyframes rm-deco-1 { from { opacity: 0; transform: translate(40px, 48px); } to { opacity: 1; transform: none; } }
+  @keyframes rm-deco-2 { from { opacity: 0; transform: translate(0, 48px); } to { opacity: 1; transform: none; } }
+  @keyframes rm-deco-3 { from { opacity: 0; transform: translate(-32px, 48px); } to { opacity: 1; transform: none; } }
+
+  /* Webflow form states */
+  .w-form-done, .w-form-fail { display: none; }
+  form.is-hidden { display: none; }
+  .w-form.show-done .w-form-done, .w-form.show-fail .w-form-fail { display: block; }
+
+  /* lightbox (same look as Webflow's) */
+  .lb { position: fixed; inset: 0; z-index: 2100; background: var(--lightbox-backdrop); display: flex; align-items: center; justify-content: center; animation: motion-fade-in var(--motion-duration-slow) var(--motion-ease) both; }
+  .lb[hidden] { display: none; }
+  .lb__img { max-width: 86vw; max-height: 86vh; width: auto; height: auto; display: block; }
+  .lb__btn { position: absolute; background: none; border: 0; color: var(--pure-white); cursor: pointer; opacity: 0.7; font-size: 40px; line-height: 1; padding: 0.5em; }
+  .lb__btn:hover { opacity: 1; }
+  .lb__close { top: 0; right: 0; font-size: 32px; }
+  .lb__prev { left: 0; top: 50%; transform: translateY(-50%); }
+  .lb__next { right: 0; top: 50%; transform: translateY(-50%); }
+  .lb__count { position: absolute; bottom: 1em; left: 0; right: 0; text-align: center; color: var(--pure-white); font-size: 14px; opacity: 0.7; }
+</style>
+
+<div class="lb" hidden data-lightbox-viewer role="dialog" aria-modal="true" aria-label="Image viewer">
+  <img class="lb__img" alt="" data-lb-img />
+  <button type="button" class="lb__btn lb__close" aria-label="Close" data-lb-close>&times;</button>
+  <button type="button" class="lb__btn lb__prev wf-icon wf-icon--left" aria-label="Previous image" data-lb-prev></button>
+  <button type="button" class="lb__btn lb__next wf-icon wf-icon--right" aria-label="Next image" data-lb-next></button>
+  <div class="lb__count" data-lb-count></div>
+</div>
+
+<script>
+  // ---------- accordions ----------
+  document.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    const header = t.closest?.(".accordion-trigger:not([data-accordion]) .accordion-header");
+    if (!header) return;
+    const item = header.closest(".accordion-trigger");
+    item?.classList.toggle("is-open");
+    header.setAttribute("aria-expanded", String(item?.classList.contains("is-open")));
+  });
+  document.querySelectorAll(".accordion-trigger:not([data-accordion]) .accordion-header").forEach((h) => {
+    h.setAttribute("role", "button");
+    h.setAttribute("tabindex", "0");
+    h.setAttribute("aria-expanded", "false");
+    h.addEventListener("keydown", (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k === "Enter" || k === " ") { e.preventDefault(); (h as HTMLElement).click(); }
+    });
+  });
+
+  // ---------- lightbox ----------
+  const viewer = document.querySelector<HTMLElement>("[data-lightbox-viewer]");
+  const img = viewer?.querySelector<HTMLImageElement>("[data-lb-img]");
+  const count = viewer?.querySelector<HTMLElement>("[data-lb-count]");
+  let group: HTMLAnchorElement[] = [];
+  let index = 0;
+  let lastFocus: HTMLElement | null = null;
+  const show = (i: number) => {
+    if (!img || !group.length) return;
+    index = (i + group.length) % group.length;
+    img.src = group[index].getAttribute("href") || "";
+    if (count) count.textContent = group.length > 1 ? `${index + 1} / ${group.length}` : "";
+    viewer?.querySelectorAll<HTMLElement>("[data-lb-prev],[data-lb-next]").forEach((b) => (b.hidden = group.length < 2));
+  };
+  const close = () => {
+    if (viewer) viewer.hidden = true;
+    document.body.classList.remove("has-open-modal");
+    lastFocus?.focus();
+  };
+  document.addEventListener("click", (e) => {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>("a[data-lightbox]");
+    if (!a || !viewer) return;
+    e.preventDefault();
+    const name = a.dataset.lightbox;
+    group = name && name !== "single" ? [...document.querySelectorAll<HTMLAnchorElement>(`a[data-lightbox="${CSS.escape(name)}"]`)] : [a];
+    lastFocus = a;
+    viewer.hidden = false;
+    document.body.classList.add("has-open-modal");
+    show(group.indexOf(a));
+    viewer.querySelector<HTMLElement>("[data-lb-close]")?.focus();
+  });
+  viewer?.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    if (t.closest("[data-lb-prev]")) return show(index - 1);
+    if (t.closest("[data-lb-next]")) return show(index + 1);
+    if (t.closest("[data-lb-close]") || t === viewer) close();
+  });
+
+  // ---------- review widget ----------
+  const wrapper = document.querySelector<HTMLElement>("[data-rm-wrapper]");
+  const resetRm = (root: Element | null) => root?.removeAttribute("data-rm-state");
+  const openRm = () => {
+    if (!wrapper) return;
+    resetRm(wrapper);
+    wrapper.classList.add("is-open");
+    document.body.classList.add("has-open-modal");
+  };
+  const closeRm = () => {
+    wrapper?.classList.remove("is-open");
+    resetRm(wrapper);
+    document.body.classList.remove("has-open-modal");
+  };
+  document.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    if (t.closest?.('[data-modal-target="reputation-widget"], .rm-trigger')) {
+      e.preventDefault();
+      return openRm();
+    }
+    const option = t.closest?.(".rm-options-link-block");
+    if (option) {
+      e.preventDefault();
+      const root = option.closest(".rm-wrapper, .rm-modal");
+      root?.setAttribute("data-rm-state", option.classList.contains("dislike") ? "dislike" : "like");
+      return;
+    }
+    if (t.closest?.("[data-rm-close], .rm-modal .close")) {
+      const root = t.closest(".rm-wrapper, .rm-modal");
+      if (root === wrapper || root?.closest("[data-rm-wrapper]")) closeRm();
+      else resetRm(root);
+      return;
+    }
+    if (wrapper && t === wrapper) closeRm();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (viewer && !viewer.hidden) close();
+    if (wrapper?.classList.contains("is-open")) closeRm();
+  });
+
+  // ---------- Webflow-native forms (not connected yet) ----------
+  document.querySelectorAll<HTMLFormElement>('form[id^="wf-form-"]').forEach((form) => {
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      form.closest(".w-form")?.classList.add("show-fail");
+      console.warn(`Form "${form.id}" is not connected to a form service yet (it posted to Webflow on the old site).`);
+    });
+  });
+</script>
+
+<script>
+  // ---------- Header (Webflow a-25 / a-34 + webflow.js nav) ----------
+  // The header's colours interpolate over the first 2% of the page's scroll
+  // progress (IX2 "page scroll" keyframes 0 → 2); --header-mix drives them
+  // in site.css.
+  const header = document.querySelector<HTMLElement>("[data-header]");
+  if (header) {
+    const update = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? window.scrollY / max : 0;
+      header.style.setProperty("--header-mix", String(Math.min(1, Math.max(0, progress / 0.02))));
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+  }
+
+  const desktop = window.matchMedia("(min-width: 992px)");
+  const navbar = document.querySelector<HTMLElement>(".header .navbar.w-nav");
+  const menu = document.querySelector<HTMLElement>(".header .nav-menu.w-nav-menu");
+  const menuButton = document.querySelector<HTMLElement>(".header .menu-button.w-nav-button");
+  const menuHome = menu?.parentElement;
+  let overlay: HTMLElement | null = null;
+
+  const closeSubmenus = (root: ParentNode) =>
+    root.querySelectorAll(".dropdown-l2-wrapper.w--open").forEach((s) => {
+      s.classList.remove("w--open");
+      s.querySelector(":scope > .w-dropdown-toggle")?.setAttribute("aria-expanded", "false");
+    });
+
+  // Mobile menu: like webflow.js, move the menu into a .w-nav-overlay under
+  // the bar and slide it down (data-animation="default", 400ms ease).
+  const openMenu = () => {
+    if (!navbar || !menu || !menuButton) return;
+    overlay = document.createElement("div");
+    overlay.className = "w-nav-overlay";
+    navbar.appendChild(overlay);
+    overlay.appendChild(menu);
+    menu.setAttribute("data-nav-menu-open", "");
+    overlay.style.display = "block";
+    const h = menu.offsetHeight;
+    // webflow.js sizes the overlay to the whole document, so opened dropdowns aren't clipped.
+    overlay.style.height = `${document.documentElement.scrollHeight}px`;
+    menu.style.transform = `translateY(-${h}px)`;
+    requestAnimationFrame(() => requestAnimationFrame(() => (menu.style.transform = "translateY(0)")));
+    menuButton.classList.add("w--open");
+    menuButton.setAttribute("aria-expanded", "true");
+  };
+  const closeMenu = (instant = false) => {
+    if (!menu || !menuButton || !overlay) return;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      menu.removeAttribute("data-nav-menu-open");
+      menu.style.transform = "";
+      menuHome?.appendChild(menu);
+      overlay?.remove();
+      overlay = null;
+    };
+    menuButton.classList.remove("w--open");
+    menuButton.setAttribute("aria-expanded", "false");
+    if (instant) return done();
+    menu.style.transform = `translateY(-${menu.offsetHeight}px)`;
+    window.setTimeout(done, 420);
+  };
+  menuButton?.addEventListener("click", () => (overlay ? closeMenu() : openMenu()));
+  menuButton?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); menuButton.click(); }
+  });
+  desktop.addEventListener("change", () => closeMenu(true));
+
+  // Top-level dropdowns (Webflow w-dropdown markup, as on the live site):
+  // hover opens on desktop and leaving closes it (w--open on the wrapper,
+  // toggle and list, as webflow.js sets it); a tap opens it on tablet/phone.
+  const setOpen = (wrap: HTMLElement, open: boolean) => {
+    const toggle = wrap.querySelector<HTMLElement>(":scope > .w-dropdown-toggle, .dropdown-nav-link.w-dropdown-toggle");
+    const list = wrap.querySelector<HTMLElement>(":scope > .w-dropdown-list");
+    wrap.classList.toggle("w--open", open);
+    toggle?.classList.toggle("w--open", open);
+    list?.classList.toggle("w--open", open);
+    toggle?.setAttribute("aria-expanded", String(open));
+    if (!open) closeSubmenus(wrap);
+  };
+  document.querySelectorAll<HTMLElement>(".header .dropdown-wrapper").forEach((wrap) => {
+    const toggle = wrap.querySelector<HTMLElement>(".dropdown-nav-link.w-dropdown-toggle");
+    if (!toggle) return;
+    toggle.setAttribute("role", "button");
+    toggle.setAttribute("tabindex", "0");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      if (!desktop.matches) setOpen(wrap, !wrap.classList.contains("w--open"));
+    });
+    toggle.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      setOpen(wrap, !wrap.classList.contains("w--open"));
+    });
+    wrap.addEventListener("mouseenter", () => { if (desktop.matches) setOpen(wrap, true); });
+    wrap.addEventListener("mouseleave", () => { if (desktop.matches) setOpen(wrap, false); });
+  });
+  // Service sub-menus: click to open/close.
+  document.querySelectorAll<HTMLElement>(".header .dropdown-l2-wrapper").forEach((sub) => {
+    const toggle = sub.querySelector<HTMLElement>(":scope > .w-dropdown-toggle");
+    const list = sub.querySelector<HTMLElement>(":scope > .w-dropdown-list");
+    if (!toggle) return;
+    toggle.setAttribute("role", "button");
+    toggle.setAttribute("tabindex", "0");
+    toggle.setAttribute("aria-expanded", "false");
+    const flip = () => {
+      const open = !sub.classList.contains("w--open");
+      sub.classList.toggle("w--open", open);
+      toggle.classList.toggle("w--open", open);
+      list?.classList.toggle("w--open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    toggle.addEventListener("click", (e) => { e.stopPropagation(); flip(); });
+    toggle.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      flip();
+    });
+  });
+
+  // ---------- Footer accordions (phones; a-54 / a-55) ----------
+  document.querySelectorAll<HTMLElement>(".accordion-header-footer").forEach((h) => {
+    h.setAttribute("role", "button");
+    h.setAttribute("tabindex", "0");
+    h.setAttribute("aria-expanded", "false");
+    const flip = () => {
+      const item = h.closest(".accordion-trigger");
+      const open = !item?.classList.contains("is-open");
+      item?.classList.toggle("is-open", open);
+      h.setAttribute("aria-expanded", String(open));
+    };
+    h.addEventListener("click", flip);
+    h.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      flip();
+    });
+  });
+
+  // ---------- Service-page FAQs (a-65 / a-66: show/hide, no animation) ----------
+  document.querySelectorAll<HTMLElement>(".faq-trigger").forEach((item) => {
+    const header = item.querySelector<HTMLElement>(".faq-header");
+    header?.setAttribute("role", "button");
+    header?.setAttribute("tabindex", "0");
+    header?.setAttribute("aria-expanded", "false");
+    const flip = () => {
+      const open = item.classList.toggle("is-open");
+      header?.setAttribute("aria-expanded", String(open));
+    };
+    item.addEventListener("click", (e) => {
+      if ((e.target as Element).closest("a")) return;
+      flip();
+    });
+    header?.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      flip();
+    });
+  });
+
+  // ---------- Links that go nowhere on the live site ----------
+  // (Webflow lightboxes with no images, the awards badge's "#" link.)
+  document.querySelectorAll<HTMLAnchorElement>("a[data-inert-link]").forEach((a) =>
+    a.addEventListener("click", (e) => e.preventDefault())
+  );
+
+  // ---------- Slider (Webflow w-slider: slide animation, infinite, dots) ----------
+  document.querySelectorAll<HTMLElement>("[data-slider]").forEach((slider) => {
+    const slides = [...slider.querySelectorAll<HTMLElement>(".w-slide")];
+    const nav = slider.querySelector<HTMLElement>("[data-slider-nav]");
+    if (!slides.length) return;
+    let index = 0;
+    const go = (i: number) => {
+      index = (i + slides.length) % slides.length;
+      slides.forEach((s, n) => {
+        s.style.transform = `translateX(${-100 * index}%)`;
+        s.setAttribute("aria-hidden", String(n !== index));
+      });
+      dots.forEach((d, n) => {
+        d.classList.toggle("w-active", n === index);
+        d.setAttribute("aria-pressed", String(n === index));
+      });
+    };
+    const onKey = (fn: () => void) => (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); }
+    };
+    const dots = slides.map((_, i) => {
+      const dot = document.createElement("div");
+      dot.className = "w-slider-dot";
+      dot.setAttribute("role", "button");
+      dot.setAttribute("tabindex", "0");
+      dot.setAttribute("aria-label", `Show slide ${i + 1} of ${slides.length}`);
+      // webflow.js: numbered dots on a .w-num nav; data-nav-spacing → side margins.
+      if (nav?.classList.contains("w-num")) dot.textContent = String(i + 1);
+      const spacing = slider.getAttribute("data-nav-spacing") ?? "3";
+      dot.style.marginLeft = dot.style.marginRight = `${spacing}px`;
+      dot.addEventListener("click", () => go(i));
+      dot.addEventListener("keydown", onKey(() => go(i)));
+      nav?.appendChild(dot);
+      return dot;
+    });
+    const arrow = (sel: string, step: number) => {
+      const el = slider.querySelector<HTMLElement>(sel);
+      el?.addEventListener("click", () => go(index + step));
+      el?.addEventListener("keydown", onKey(() => go(index + step)));
+    };
+    arrow("[data-slider-prev]", -1);
+    arrow("[data-slider-next]", 1);
+    // Swipe (data-disable-swipe="false").
+    let startX: number | null = null;
+    slider.addEventListener("pointerdown", (e) => (startX = e.clientX));
+    slider.addEventListener("pointerup", (e) => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1));
+    });
+    go(0);
+  });
+</script>

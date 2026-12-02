@@ -1,22 +1,7 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
-import PageHeaderBanner from "../components/PageHeaderBanner.astro";
-import GravityFormEmbed from "../components/GravityFormEmbed.astro";
-import Section from "../components/Section.astro";
-import BeforeYourVisit from "../components/BeforeYourVisit.astro";
-import { visitTips } from "../data/visit-tips";
+// Live page /appointment-request — exact replica of www.willowcreekanimalhospital.net (ported by scripts/port-webflow-page.py).
+import PortedPage from "../components/PortedPage.astro";
+import html from "../ported/appointment-request.html?raw";
 ---
 
-<BaseLayout title="Request an Appointment" description="Book an appointment for your pet.">
-  <PageHeaderBanner heading="Request an Appointment" />
-  <Section tone="soft">
-    <BeforeYourVisit tips={visitTips} />
-  </Section>
-  <div class="page-section">
-    <GravityFormEmbed formId="appointment-request" context="appointment" heading="Appointment Request" />
-  </div>
-</BaseLayout>
-
-<style>
-  .page-section { max-width: 40rem; margin-inline: auto; padding: var(--space-xl) var(--space-md); }
-</style>
+<PortedPage html={html} title={"Make An Appointment I Willow Creek in Sanford, NC"} description={"We Provide Exceptional Veterinary Care Services in Sanford, NC Call or Visit Us Today And Make Your Appointment!"} />

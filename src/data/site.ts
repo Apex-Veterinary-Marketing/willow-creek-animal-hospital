@@ -74,38 +74,34 @@ export interface SiteInfo {
   // use e.g. ["LocalBusiness", "ProfessionalService"]. A mobile business
   // also sets mobileVet + serviceAreaOfCoverage (→ areaServed).
   businessSchemaType?: string | string[];
+  // Google Tag Manager container id (GTM-XXXXXXX). The live site has no GTM
+  // snippet, so this stays empty until the client gives one.
+  gtmId?: string;
 }
 
 // Placeholder example data — replace during client intake. Kept non-empty
 // so components/pages have something real to render while the skeleton is
 // being built and reviewed.
 export const siteInfo: SiteInfo = {
-  practiceName: "[Practice Name]",
-  phoneNumber: "(000) 000-0000",
-  email: "hello@example.com",
-  address: "123 Main St",
-  addressLine2: "[City, ST 00000]",
+  practiceName: "Willow Creek Animal Hospital",
+  phoneNumber: "(919) 776-1920",
+  callTrackingNumber: "+19197761920",
+  email: "info@willowcreekanimalhospital.net",
+  address: "1902 Bragg St",
+  addressLine2: "Sanford, NC 27330",
+  addressLocality: "Sanford",
+  addressRegion: "NC",
+  postalCode: "27330",
+  addressLink: "https://www.google.com/maps/search/?api=1&query=1902+Bragg+St%2C+Sanford+NC%2C+27330",
+  mapEmbedLink: "https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d12998.27216321493!2d-79.151846!3d35.4",
   bookingUrl: "/appointment-request",
-  bookingLabel: "Book Now",
-  cityState: "[City, ST]",
-  hours: "<p>Mon&ndash;Fri: 8am&ndash;6pm<br>Sat: 9am&ndash;1pm<br>Sun: Closed</p>",
-  // Exactly 160 characters — replace during client intake with real copy.
+  bookingLabel: "Contact Us",
+  cityState: "Sanford, NC",
+  hours: "<p>Monday to Friday- 8:00 am to 6:00 pm</p>",
   footerAbout:
-    "[Practice Name] provides compassionate, high-quality veterinary care for dogs, cats, and other companion animals throughout [City, ST] and the surrounding area.",
-  // Example values — replace during client intake. Kept non-empty (same
-  // reasoning as the other placeholder fields above) so ReputationWidget's
-  // "leave a public review" stage actually has links to render instead of
-  // silently filtering all three out.
-  googleReviewsLink: "https://g.page/r/example/review",
-  facebookReviewsLink: "https://www.facebook.com/example/reviews",
-  yelpReviewLink: "https://www.yelp.com/biz/example",
-  googleRating: 4.8, // example value — matches the real V2 export's placeholder rating
-  googleReviewCount: 120, // example value only, not sourced from anywhere real
-  url: "https://example.com", // REPLACE with the real domain before launch — see the field comment above
-  // Placeholder mark + wordmark (scripts/generate-logo-placeholders.mjs) —
-  // proves Header's crossfade renders end-to-end. REPLACE both with the
-  // client's real logo files before launch (same public/ paths, or update
-  // these to point at new ones).
-  logoWhite: "/logo-white.svg",
-  logoColor: "/logo-color.svg",
+    "Willow Creek Animal Hospital provides compassionate, high-quality veterinary care for dogs, cats, and other companion animals in Sanford, NC and the surrounding area.",
+  googleReviewsLink: "https://www.google.com/search?q=willow+creek+animal+hospital",
+  facebookReviewsLink: "https://www.facebook.com/WillowCreekAnimalHospital/reviews/",
+  url: "https://www.willowcreekanimalhospital.net",
+  gtmId: "",
 };

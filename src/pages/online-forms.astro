@@ -1,20 +1,7 @@
 ---
-// Generic forms hub — no dedicated "forms list" collection exists in
-// Skeleton's content model, so this ships as a single-form placeholder
-// page (New Patient Form) an AI/dev extends with more embeds per client
-// as needed. See Skeleton-Build-Spec.md §8.
-import BaseLayout from "../layouts/BaseLayout.astro";
-import PageHeaderBanner from "../components/PageHeaderBanner.astro";
-import GravityFormEmbed from "../components/GravityFormEmbed.astro";
+// Live page /online-forms — exact replica of www.willowcreekanimalhospital.net (ported by scripts/port-webflow-page.py).
+import PortedPage from "../components/PortedPage.astro";
+import html from "../ported/online-forms.html?raw";
 ---
 
-<BaseLayout title="Online Forms" description="New patient and other online forms.">
-  <PageHeaderBanner heading="Online Forms" />
-  <div class="page-section">
-    <GravityFormEmbed formId="new-patient" context="general-info" heading="New Patient Form" />
-  </div>
-</BaseLayout>
-
-<style>
-  .page-section { max-width: 40rem; margin-inline: auto; padding: var(--space-xl) var(--space-md); }
-</style>
+<PortedPage html={html} title={"Our Online Forms | Willow Creek Animal Hospital"} description={"Searching for a \"vet near me\"?  Willow Creek Animal Hospital In Sanford, NC , Strives To Provide You With A Variety Of Forms That Can Simplify Caring For Your Pet."} />

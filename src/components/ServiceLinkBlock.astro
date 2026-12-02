@@ -1,0 +1,21 @@
+---
+// Service card — the live .service-link-block (services list and the
+// service-category pages).
+import type { CollectionEntry } from "astro:content";
+import WfImage from "./WfImage.astro";
+
+interface Props {
+  service: CollectionEntry<"services">;
+}
+const { service } = Astro.props;
+---
+
+<div>
+  <a href={`/services/${service.id}`} class="service-link-block w-inline-block">
+    <div class="service-link-icon-wrapper">
+      {service.data.serviceIcon && <WfImage src={service.data.serviceIcon} alt="" class="graphic-icon service-link-icon" />}
+    </div>
+    <h1 class="service-link-heading">{service.data.customName || service.data.name}</h1>
+    <div class="button button-color service-link-button">Learn More</div>
+  </a>
+</div>

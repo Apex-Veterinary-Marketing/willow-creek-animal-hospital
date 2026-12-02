@@ -1,0 +1,30 @@
+---
+// A page whose body is the live Webflow page's own markup, ported by
+// scripts/port-webflow-page.py into src/ported/<name>.html (class names,
+// grid-cell ids and copy kept; assets local; interactions mapped to the
+// replica's data attributes). Styles: webflow.css (generated) + pages.css.
+//
+// The practice's phone link is filled in from site.ts here, so every
+// tel: link still comes from phoneHref(site).
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getSiteInfo } from "../lib/data/site";
+import { phoneHref } from "../lib/utils/phone";
+
+interface Props {
+  html: string;
+  title: string;
+  description?: string;
+  /** The live 404 and search pages have no header/footer. */
+  bare?: boolean;
+  noindex?: boolean;
+  breadcrumb?: string | false;
+  webPage?: Record<string, any>;
+}
+const { html, title, description, bare, noindex, breadcrumb, webPage } = Astro.props;
+const site = await getSiteInfo();
+const body = html.replace(/href="tel:[^"]*"/g, `href="${phoneHref(site)}"`);
+---
+
+<BaseLayout title={title} titleTemplate="full" description={description} bare={bare} noindex={noindex} breadcrumb={breadcrumb} webPage={webPage}>
+  <Fragment set:html={body} />
+</BaseLayout>

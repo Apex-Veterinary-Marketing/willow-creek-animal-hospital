@@ -71,17 +71,32 @@ import "../styles/motion.css";
   if (reduceMotion || !("IntersectionObserver" in window)) {
     items.forEach(settle);
   } else {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          reveal(entry.target as HTMLElement);
-          observer.unobserve(entry.target);
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
-    );
-    items.forEach((el) => observer.observe(el));
+    // Optional data-reveal-offset="N" (percent of the viewport height): reveal
+    // as soon as the element's top passes N% above the bottom edge — how
+    // Webflow's "scroll into view" offset works. Without it, the default
+    // threshold below applies.
+    const observers = new Map<string, IntersectionObserver>();
+    const observerFor = (offset: string | null) => {
+      const key = offset ?? "default";
+      let obs = observers.get(key);
+      if (!obs) {
+        obs = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              reveal(entry.target as HTMLElement);
+              obs!.unobserve(entry.target);
+            }
+          },
+          offset === null
+            ? { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
+            : { threshold: 0, rootMargin: `0px 0px -${parseFloat(offset) || 0}% 0px` }
+        );
+        observers.set(key, obs);
+      }
+      return obs;
+    };
+    items.forEach((el) => observerFor(el.getAttribute("data-reveal-offset")).observe(el));
   }
 
   (window as unknown as { __motionReady?: boolean }).__motionReady = true;

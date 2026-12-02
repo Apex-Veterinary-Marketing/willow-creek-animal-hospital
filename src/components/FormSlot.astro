@@ -1,0 +1,18 @@
+---
+// A form position that becomes a Gravity Forms embed as soon as its formId
+// has a snippet in src/data/forms.ts. Until then it renders the slot — the
+// live Webflow form markup — so the page still looks exactly like the old
+// site (a submit then shows the form's own failure message; see
+// WebflowInteractions). `npm run check:launch` lists every formId used here
+// that has no embed yet.
+import GravityFormEmbed from "./GravityFormEmbed.astro";
+import { gravityFormEmbeds } from "../data/forms";
+
+export interface Props {
+  formId: string;
+}
+const { formId } = Astro.props;
+const configured = !!gravityFormEmbeds[formId]?.trim();
+---
+
+{configured ? <GravityFormEmbed formId={formId} /> : <slot />}

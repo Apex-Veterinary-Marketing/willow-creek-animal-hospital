@@ -1,19 +1,7 @@
 ---
-// Placeholder — no dedicated gallery/images collection exists in
-// Skeleton's content model yet (out of scope per Skeleton-Build-Spec.md
-// §13). Real client photos get added per-build.
-import BaseLayout from "../layouts/BaseLayout.astro";
-import PageHeaderBanner from "../components/PageHeaderBanner.astro";
-import bannerGeneric from "../assets/banner-generic.png";
+// Live page /photo-gallery — exact replica of www.willowcreekanimalhospital.net (ported by scripts/port-webflow-page.py).
+import PortedPage from "../components/PortedPage.astro";
+import html from "../ported/photo-gallery.html?raw";
 ---
 
-<BaseLayout title="Photo Gallery" description="A look inside our practice.">
-  <PageHeaderBanner heading="Photo Gallery" image={bannerGeneric} />
-  <div class="page-section">
-    <p>Gallery images go here — replace with real client photos per build.</p>
-  </div>
-</BaseLayout>
-
-<style>
-  .page-section { max-width: var(--container-max); margin-inline: auto; padding: var(--space-xl) var(--space-md); }
-</style>
+<PortedPage html={html} title={"Clinic Photos Of Our Veterinary Clinic In Sanford, NC"} description={"Check Out Our Veterinary Hospital In Sanford, NC . We provide exceptional veterinary care services at your home. Call or visit us today!"} />

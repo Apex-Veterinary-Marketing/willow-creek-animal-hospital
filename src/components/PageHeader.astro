@@ -1,0 +1,27 @@
+---
+// Interior-page banner — the live template's .page-header (cover image,
+// tint overlay, slide-in title). Used by the CMS template pages; ported
+// static pages carry the same markup in their own HTML.
+interface Props {
+  title: string;
+  /** Classes on the <h1>: the live templates use "display-1 banner-title", "display-1 blog-title" or none. */
+  h1Class?: string;
+  /** Service-category pages also show the template's hero decoration. */
+  deco?: boolean;
+}
+const { title, h1Class, deco } = Astro.props;
+const cover = "/images/site/template-main-cover-image";
+const srcset = [500, 800, 1080, 1600].map((w) => `${cover}-p-${w}.jpeg ${w}w`).concat(`${cover}.jpg 1920w`).join(", ");
+---
+
+<div class="page-header">
+  <div class="container w-container">
+    <div class="page-header-content ix" data-reveal data-reveal-delay="200" data-reveal-offset="20" data-reveal-media="desktop">
+      <h1 class={h1Class}>{title}</h1>
+      <slot />
+    </div>
+  </div>
+  <div class="page-header-overlay"></div>
+  <img src={`${cover}.jpg`} srcset={srcset} sizes="(max-width: 1919px) 100vw, 1920px" alt="" class="page-header-background-image" loading="lazy" />
+  {deco && <img src="/images/site/template-hero-image.svg" alt="" class="hero-deco-mobile" width="300" height="56" loading="lazy" />}
+</div>
