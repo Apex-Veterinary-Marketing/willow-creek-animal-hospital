@@ -1,0 +1,21 @@
+---
+// Posts published from GitHub issues (src/content/blog/<slug>.md), in the
+// ported post page's markup — see src/lib/replica-blog.ts. The ported
+// placeholder posts in this folder are their own pages: a post with one of
+// their slugs fails the build.
+import PortedPage from "../../components/PortedPage.astro";
+import { blogPostHtml, publishedPosts } from "../../lib/replica-blog";
+
+export async function getStaticPaths() {
+  const ported = new Set(Object.keys(import.meta.glob("./*.astro")).map((f) => f.slice(2, -6)));
+  const posts = await publishedPosts();
+  const taken = posts.filter(({ post }) => ported.has(post.id)).map(({ post }) => `/blog/${post.id}`);
+  if (taken.length) throw new Error(`A ported blog page already uses ${taken.join(", ")}: publish the post under a different slug.`);
+  return posts.map((p) => ({ params: { slug: p.post.id }, props: { p } }));
+}
+
+const { p } = Astro.props;
+const html = blogPostHtml(p);
+---
+
+<PortedPage html={html} title={p.post.data.titleTag || p.post.data.name} description={p.post.data.metaDescription || p.post.data.postSummary} />

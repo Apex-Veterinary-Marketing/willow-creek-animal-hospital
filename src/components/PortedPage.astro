@@ -9,6 +9,8 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getSiteInfo } from "../lib/data/site";
 import { phoneHref } from "../lib/utils/phone";
+import { withLatestStories, withPublishedListing } from "../lib/replica-blog";
+import { BLOG_BASE } from "../lib/data/blog";
 
 interface Props {
   html: string;
@@ -22,7 +24,9 @@ interface Props {
 }
 const { html, title, description, bare, noindex, breadcrumb, webPage } = Astro.props;
 const site = await getSiteInfo();
-const body = html.replace(/href="tel:[^"]*"/g, `href="${phoneHref(site)}"`);
+// Blog pages: listing and "Our Latest Stories" show posts published from issues (lib/replica-blog.ts).
+const withPosts = await withLatestStories(Astro.url.pathname.replace(/\/$/, "") === BLOG_BASE ? await withPublishedListing(html) : html, Astro.url.pathname);
+const body = withPosts.replace(/href="tel:[^"]*"/g, `href="${phoneHref(site)}"`);
 ---
 
 <BaseLayout title={title} titleTemplate="full" description={description} bare={bare} noindex={noindex} breadcrumb={breadcrumb} webPage={webPage}>
