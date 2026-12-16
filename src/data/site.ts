@@ -102,6 +102,6 @@ export const siteInfo: SiteInfo = {
     "Willow Creek Animal Hospital provides compassionate, high-quality veterinary care for dogs, cats, and other companion animals in Sanford, NC and the surrounding area.",
   googleReviewsLink: "https://www.google.com/search?q=willow+creek+animal+hospital",
   facebookReviewsLink: "https://www.facebook.com/WillowCreekAnimalHospital/reviews/",
-  url: "https://www.willowcreekanimalhospital.net",
+  url: "https://willowcreekanimalhospital.net",
   gtmId: "",
 };
